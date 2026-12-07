@@ -1,0 +1,11 @@
+{
+  "name": "blackout-ability-2d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Top-down stealth game built with vanilla JavaScript and HTML5 Canvas",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run-tests.mjs",
+    "serve": "node tests/serve.mjs"
+  }
+}
