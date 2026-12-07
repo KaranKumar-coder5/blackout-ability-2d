@@ -21,9 +21,12 @@ const dom = {
   timerCard: byId('timer-card'),
   abilityState: byId('hud-ability-state'),
   abilityCard: byId('ability-card'),
+  abilityTrack: byId('hud-ability-track'),
   abilityBar: byId('hud-ability-bar'),
   devicesInRange: byId('hud-devices-in-range'),
   abilityTimer: byId('hud-ability-timer'),
+  alertPill: byId('hud-alert-pill'),
+  stealthCard: byId('stealth-card'),
   banner: byId('stage-banner'),
   muteIcon: byId('mute-icon'),
   touchBlackout: byId('btn-touch-blackout'),
@@ -256,9 +259,13 @@ function updateHud() {
           ? 'cooldown'
           : 'ready'
     );
-    dom.abilityBar.style.width = `${Math.round(progress * 100)}%`;
+    const pct = Math.round(progress * 100);
+    dom.abilityBar.style.width = `${pct}%`;
+    if (dom.abilityTrack) dom.abilityTrack.setAttribute('aria-valuenow', String(pct));
     dom.abilityTimer.textContent = label.hint;
-    dom.devicesInRange.textContent = `${game.countDevicesInRange()} IN RANGE`;
+    const inRangeCount = game.countDevicesInRange();
+    dom.devicesInRange.textContent = `${inRangeCount} IN RANGE`;
+    dom.devicesInRange.classList.toggle('has-targets', inRangeCount > 0);
 
     if (game.state === GAME_STATES.PLAYING && game.hintText) {
       hintText = game.hintText;
@@ -283,8 +290,10 @@ function updateHud() {
     dom.abilityState.classList.add('state-ready');
     dom.abilityBar.className = 'ability-bar-fill ready';
     dom.abilityBar.style.width = '100%';
+    if (dom.abilityTrack) dom.abilityTrack.setAttribute('aria-valuenow', '100');
     dom.abilityTimer.textContent = 'SPACE / E';
     dom.devicesInRange.textContent = '0 IN RANGE';
+    dom.devicesInRange.classList.remove('has-targets');
     dom.touchBlackout.classList.remove('active-state', 'cooldown-state');
     dom.touchBlackoutSub.textContent = 'READY';
   }
@@ -298,6 +307,22 @@ function updateHud() {
 
   const detection = game.state === GAME_STATES.PLAYING ? game.getDetectionLevel() : 0;
   dom.hudBar.classList.toggle('alert', detection > 0.35);
+  if (dom.alertPill && dom.stealthCard) {
+    dom.alertPill.classList.remove('calm', 'caution', 'danger');
+    if (detection > 0.45) {
+      dom.alertPill.textContent = 'ALERT!';
+      dom.alertPill.classList.add('danger');
+      dom.stealthCard.classList.add('warning');
+    } else if (detection > 0.08) {
+      dom.alertPill.textContent = 'CAUTION';
+      dom.alertPill.classList.add('caution');
+      dom.stealthCard.classList.remove('warning');
+    } else {
+      dom.alertPill.textContent = 'STEALTH';
+      dom.alertPill.classList.add('calm');
+      dom.stealthCard.classList.remove('warning');
+    }
+  }
   dom.muteIcon.textContent = audio.muted ? '🔇' : '🔊';
 }
 

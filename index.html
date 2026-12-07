@@ -19,6 +19,10 @@
       </div>
 
       <div class="hud-group hud-metrics">
+        <div class="metric-card stealth-card" id="stealth-card">
+          <span class="metric-label">STATUS</span>
+          <span id="hud-alert-pill" class="stealth-pill calm">STEALTH</span>
+        </div>
         <div class="metric-card">
           <span class="metric-label">SCORE</span>
           <span id="hud-score" class="metric-value">0000</span>
@@ -32,7 +36,7 @@
             <span class="metric-label">BLACKOUT</span>
             <span id="hud-ability-state" class="ability-state state-ready">READY</span>
           </div>
-          <div class="ability-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div id="hud-ability-track" class="ability-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
             <div id="hud-ability-bar" class="ability-bar-fill ready"></div>
           </div>
           <div class="ability-meta">
