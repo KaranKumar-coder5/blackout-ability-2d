@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G0844: Blackout Ability — 2D Stealth Game</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Tactical HUD -->
+    <header class="hud-bar" aria-label="Game status HUD">
+      <div class="hud-group hud-identity">
+        <span class="badge-code">G0844</span>
+        <div class="hud-title-block">
+          <span id="hud-level-name" class="hud-level-name">LEVEL 1 // TRAINING ROOM</span>
+          <span id="hud-objective" class="hud-objective">Disable electronics &amp; reach the exit</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-metrics">
+        <div class="metric-card">
+          <span class="metric-label">SCORE</span>
+          <span id="hud-score" class="metric-value">0000</span>
+        </div>
+        <div class="metric-card" id="timer-card">
+          <span id="hud-timer-label" class="metric-label">TIME</span>
+          <span id="hud-timer" class="metric-value">00.0s</span>
+        </div>
+        <div class="metric-card ability-card" id="ability-card">
+          <div class="ability-header">
+            <span class="metric-label">BLACKOUT</span>
+            <span id="hud-ability-state" class="ability-state state-ready">READY</span>
+          </div>
+          <div class="ability-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div id="hud-ability-bar" class="ability-bar-fill ready"></div>
+          </div>
+          <div class="ability-meta">
+            <span id="hud-devices-in-range">0 IN RANGE</span>
+            <span id="hud-ability-timer">SPACE / E</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-actions">
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
+          <span id="mute-icon">🔊</span>
+        </button>
+        <button id="btn-help" class="icon-btn" type="button" title="Controls &amp; Intel" aria-label="Controls and Instructions">?</button>
+        <button id="btn-restart-hud" class="icon-btn" type="button" title="Restart Level (R)" aria-label="Restart Level">↻</button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause (Esc)" aria-label="Pause Game">⏸</button>
+      </div>
+    </header>
+
+    <!-- Main Playable Stage -->
+    <main class="stage-container">
+      <div class="canvas-frame">
+        <canvas id="game-canvas" width="1040" height="640" aria-label="G0844 Blackout Ability Game Canvas"></canvas>
+
+        <!-- Contextual Tutorial / Alert Banner -->
+        <div id="stage-banner" class="stage-banner hidden" aria-live="polite"></div>
+
+        <!-- Main Menu Overlay -->
+        <section id="overlay-menu" class="overlay active" aria-label="Main Menu">
+          <div class="panel menu-panel">
+            <div class="panel-eyebrow">STEALTH INFILTRATION PROTOCOL // MEDIUM DIFFICULTY</div>
+            <h1 class="game-title">G0844: <span>BLACKOUT ABILITY</span></h1>
+            <p class="game-subtitle">
+              Approach electronic security systems, trigger your localized EMP Blackout pulse,
+              and slip past disabled cameras, lasers, mag-doors, and motion nodes before power reboots.
+            </p>
+
+            <div class="level-cards">
+              <button class="level-card" data-level="0" type="button">
+                <div class="level-card-tag">SECTOR 01 // TRAINING</div>
+                <div class="level-card-title">Low-Hazard Training Room</div>
+                <p class="level-card-desc">Controlled facility. Learn Blackout radius, timing, and disabled device windows with forgiving hazards.</p>
+              </button>
+              <button class="level-card" data-level="1" type="button">
+                <div class="level-card-tag">SECTOR 02 // HIGH ALERT</div>
+                <div class="level-card-title">Shifting Geometry</div>
+                <p class="level-card-desc">Moving corridors and a strict countdown timer. Sync Blackout pulses with shifting walls to reach the vault exit.</p>
+              </button>
+            </div>
+
+            <div class="controls-strip">
+              <div><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</div>
+              <div><kbd>Space</kbd> / <kbd>E</kbd> Blackout</div>
+              <div><kbd>R</kbd> Restart</div>
+              <div><kbd>Esc</kbd> Pause</div>
+            </div>
+
+            <div class="panel-actions">
+              <button id="btn-start-l1" class="btn btn-primary" type="button">DEPLOY SECTOR 01</button>
+              <button id="btn-show-instructions" class="btn btn-secondary" type="button">BRIEFING &amp; CONTROLS</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Instructions / Controls Overlay -->
+        <section id="overlay-instructions" class="overlay" aria-label="Mission Briefing and Controls">
+          <div class="panel info-panel">
+            <div class="panel-eyebrow">OPERATIVE BRIEFING</div>
+            <h2 class="panel-title">BLACKOUT ABILITY &amp; SECURITY SYSTEMS</h2>
+
+            <div class="info-grid">
+              <div class="info-block">
+                <h3>⚡ Blackout Pulse</h3>
+                <p>Emits an EMP wave within a <strong>155px radius</strong>, disabling all electronics inside the ring for <strong>3.6 seconds</strong>, followed by a <strong>5.5s cooldown</strong>.</p>
+              </div>
+              <div class="info-block">
+                <h3>📷 Security Cameras</h3>
+                <p>Sweep corridors with raycasted vision cones. Disabled cameras power down and drop their cones until reboot completes.</p>
+              </div>
+              <div class="info-block">
+                <h3>🔴 Laser Sensors &amp; Mag-Doors</h3>
+                <p>Lasers trigger instant lockdown on contact. Electronic Mag-Doors stay locked until blacked out—use your pulse to unlock and slip through.</p>
+              </div>
+              <div class="info-block">
+                <h3>📡 Motion Scanners &amp; Shifting Walls</h3>
+                <p>360° nodes detect intrusion inside their ring. In Sector 02, walls shift on a timed cycle—watch the warning indicators before crossing.</p>
+              </div>
+            </div>
+
+            <div class="controls-strip">
+              <div><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</div>
+              <div><kbd>Space</kbd> / <kbd>E</kbd> Blackout</div>
+              <div><kbd>R</kbd> Quick Restart</div>
+              <div><kbd>Esc</kbd> Pause</div>
+              <div><kbd>M</kbd> Mute Audio</div>
+            </div>
+
+            <div class="panel-actions">
+              <button id="btn-close-instructions" class="btn btn-primary" type="button">RETURN</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pause Overlay -->
+        <section id="overlay-pause" class="overlay" aria-label="Game Paused">
+          <div class="panel compact-panel">
+            <div class="panel-eyebrow">SIMULATION SUSPENDED</div>
+            <h2 class="panel-title">PAUSED</h2>
+            <p class="panel-copy">All timers, shifting geometry, and device cycles are frozen.</p>
+            <div class="panel-actions vertical">
+              <button id="btn-resume" class="btn btn-primary" type="button">RESUME MISSION</button>
+              <button id="btn-pause-restart" class="btn btn-secondary" type="button">RESTART SECTOR (R)</button>
+              <button id="btn-pause-instructions" class="btn btn-secondary" type="button">CONTROLS &amp; BRIEFING</button>
+              <button id="btn-pause-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Complete Overlay -->
+        <section id="overlay-level-complete" class="overlay" aria-label="Sector Complete">
+          <div class="panel compact-panel">
+            <div class="panel-eyebrow success">INFILTRATION SUCCESSFUL</div>
+            <h2 id="complete-title" class="panel-title">SECTOR CLEARED</h2>
+            <div id="complete-stats" class="stats-list"></div>
+            <div class="panel-actions">
+              <button id="btn-next-level" class="btn btn-primary" type="button">PROCEED TO SECTOR 02</button>
+              <button id="btn-replay-level" class="btn btn-secondary" type="button">REPLAY SECTOR</button>
+              <button id="btn-complete-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Game Over Overlay -->
+        <section id="overlay-gameover" class="overlay" aria-label="Mission Failed">
+          <div class="panel compact-panel">
+            <div class="panel-eyebrow danger">SIGNAL COMPROMISED</div>
+            <h2 id="gameover-title" class="panel-title">DETECTED</h2>
+            <p id="gameover-reason" class="panel-copy">Security sensors locked down the sector.</p>
+            <div id="gameover-stats" class="stats-list"></div>
+            <div class="panel-actions">
+              <button id="btn-retry" class="btn btn-primary" type="button">RETRY SECTOR (R)</button>
+              <button id="btn-gameover-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Final Victory Overlay -->
+        <section id="overlay-victory" class="overlay" aria-label="Mission Complete">
+          <div class="panel compact-panel">
+            <div class="panel-eyebrow success">OPERATION G0844 COMPLETE</div>
+            <h2 class="panel-title">ALL SECTORS BREACHED</h2>
+            <p class="panel-copy">You mastered the Blackout Ability and navigated the shifting vault undetected.</p>
+            <div id="victory-stats" class="stats-list"></div>
+            <div class="panel-actions">
+              <button id="btn-play-again" class="btn btn-primary" type="button">PLAY AGAIN</button>
+              <button id="btn-victory-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Mobile / Touch Controls -->
+    <footer class="touch-controls" id="touch-controls" aria-label="Touch Controls">
+      <div class="dpad" id="touch-dpad">
+        <button class="dpad-btn up" data-dir="up" type="button" aria-label="Move Up">▲</button>
+        <button class="dpad-btn left" data-dir="left" type="button" aria-label="Move Left">◀</button>
+        <div class="dpad-center"></div>
+        <button class="dpad-btn right" data-dir="right" type="button" aria-label="Move Right">▶</button>
+        <button class="dpad-btn down" data-dir="down" type="button" aria-label="Move Down">▼</button>
+      </div>
+
+      <div class="touch-right">
+        <button id="btn-touch-blackout" class="touch-blackout-btn" type="button" aria-label="Activate Blackout Ability">
+          <span class="touch-btn-title">BLACKOUT</span>
+          <span id="touch-blackout-sub" class="touch-btn-sub">READY</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
