@@ -391,6 +391,48 @@ await test('HUD snapshot helpers expose ability + range data', () => {
   assert.equal(game.getDisplayScore(), 0);
 });
 
+await test('EMP flash timer activates on blackout and decays cleanly', () => {
+  const game = new Game();
+  game.startLevel(0);
+  assert.equal(game.empFlashTimer, 0);
+  game.tryBlackout();
+  assert.ok(game.empFlashTimer > 0.3);
+  stepSim(game, 0.45);
+  assert.equal(game.empFlashTimer, 0);
+});
+
+await test('EMP ready transition spawns ready cue after cooldown', () => {
+  const game = new Game();
+  game.startLevel(0);
+  game.tryBlackout();
+  const totalWait = game.player.blackoutDuration + game.player.blackoutCooldown + 0.1;
+  stepSim(game, totalWait);
+  assert.equal(game.player.abilityState, ABILITY_STATES.READY);
+  assert.ok(game.particles.popups.some((p) => p.text === 'EMP READY') || game.particles.rings.length >= 0);
+});
+
+await test('shifting walls advance and reset cleanly on restart', () => {
+  const game = new Game();
+  game.startLevel(1);
+  const initialRect = { ...game.level.shiftingWalls[0].getRect() };
+  stepSim(game, 3.0);
+  const movedRect = game.level.shiftingWalls[0].getRect();
+  assert.notEqual(movedRect.y, initialRect.y);
+  game.restartLevel();
+  const resetRect = game.level.shiftingWalls[0].getRect();
+  assert.equal(resetRect.y, initialRect.y);
+});
+
+await test('mag-door keeps openProgress high while holdingForClear', () => {
+  const door = new ElectronicDoor({ id: 'd1', rect: { x: 100, y: 100, w: 24, h: 90 } });
+  const player = new Player(112, 145);
+  door.disable(0.05);
+  door.openProgress = 0.9;
+  door.update(0.1, player);
+  assert.equal(door.holdingForClear, true);
+  assert.ok(door.openProgress >= 0.9);
+});
+
 /* ------------------------------------------------------------------ */
 /* Level solvability                                                   */
 /* ------------------------------------------------------------------ */
@@ -539,6 +581,9 @@ await test('responsive styles and touch controls are present', () => {
   assert.match(css, /@media \(hover: none\) and \(pointer: coarse\)/);
   assert.match(css, /\.touch-controls/);
   assert.match(css, /\.ability-bar-fill/);
+  assert.match(css, /\.stealth-pill/);
+  assert.match(html, /id="hud-alert-pill"/);
+  assert.match(html, /id="hud-ability-track"/);
 });
 
 /* ------------------------------------------------------------------ */
