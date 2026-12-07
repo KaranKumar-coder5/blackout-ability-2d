@@ -8,6 +8,7 @@ import {
   circleIntersectsRect,
   distance,
   distancePointToSegment,
+  hasLineOfSight,
   isCircleInVisionCone,
   normalizeAngle,
 } from '../math.js';
@@ -284,5 +285,64 @@ export class ElectronicDoor extends ElectronicDevice {
       detected: false,
       reason: '',
     };
+  }
+}
+
+export class DetectionSystem extends ElectronicDevice {
+  /**
+   * 360-degree proximity/motion detection node.
+   * Requires line-of-sight (walls block its scan) and fills alert swiftly when inside radius.
+   */
+  constructor(config) {
+    super({ ...config, type: 'detector' });
+    this.range = config.range ?? 112;
+    this.alertLevel = 0;
+    this.pulsePhase = config.phaseOffset ?? 0;
+  }
+
+  reset() {
+    super.reset();
+    this.alertLevel = 0;
+    this.pulsePhase = 0;
+  }
+
+  update(dt, player, occluders) {
+    const reactivated = this.updateBase(dt);
+    this.pulsePhase = (this.pulsePhase + dt * 1.4) % 1;
+
+    if (this.isOnline()) {
+      const dist = distance(this.x, this.y, player.x, player.y);
+      const inRange = dist <= this.range + player.radius * 0.55;
+      const visible = inRange && hasLineOfSight(this.x, this.y, player.x, player.y, occluders);
+
+      if (visible) {
+        this.alertLevel = Math.min(1, this.alertLevel + dt * 6.5);
+      } else {
+        this.alertLevel = Math.max(0, this.alertLevel - dt * 3.5);
+      }
+    } else {
+      this.alertLevel = 0;
+    }
+
+    return {
+      reactivated,
+      detected: this.isOnline() && this.alertLevel >= 1,
+      reason: 'Triggered Proximity Detection System',
+    };
+  }
+}
+
+export function createDevice(config) {
+  switch (config.type) {
+    case 'camera':
+      return new SecurityCamera(config);
+    case 'laser':
+      return new LaserSensor(config);
+    case 'door':
+      return new ElectronicDoor(config);
+    case 'detector':
+      return new DetectionSystem(config);
+    default:
+      throw new Error(`Unknown device type: ${config.type}`);
   }
 }
