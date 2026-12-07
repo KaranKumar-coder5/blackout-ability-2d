@@ -213,8 +213,379 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  _drawDevices() {}
-  _drawBlackoutField() {}
-  _drawPlayer() {}
-  _drawParticles() {}
+  _drawDevices(ctx, devices, player) {
+    for (let i = 0; i < devices.length; i++) {
+      const dev = devices[i];
+      const inRange = dev.isWithinRadius(player.x, player.y, player.blackoutRadius);
+      if (dev.type === 'camera') {
+        this._drawCamera(ctx, dev, inRange);
+      } else if (dev.type === 'laser') {
+        this._drawLaser(ctx, dev, inRange);
+      } else if (dev.type === 'door') {
+        this._drawDoor(ctx, dev, inRange);
+      } else if (dev.type === 'detector') {
+        this._drawDetector(ctx, dev, inRange);
+      }
+      this._drawDeviceStatus(ctx, dev, inRange);
+    }
+  }
+
+  _drawCamera(ctx, cam, inRange) {
+    ctx.save();
+    // Vision cone polygon
+    if (cam.isOnline() && cam.visionPolygon.length > 2) {
+      ctx.beginPath();
+      ctx.moveTo(cam.visionPolygon[0].x, cam.visionPolygon[0].y);
+      for (let i = 1; i < cam.visionPolygon.length; i++) {
+        ctx.lineTo(cam.visionPolygon[i].x, cam.visionPolygon[i].y);
+      }
+      ctx.closePath();
+
+      const alertBoost = cam.alertLevel * 0.28;
+      ctx.fillStyle = `rgba(244, 63, 94, ${0.16 + alertBoost})`;
+      ctx.fill();
+      ctx.strokeStyle = cam.alertLevel > 0.15 ? '#fb7185' : PALETTE.CONE_EDGE;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    // Camera housing
+    ctx.translate(cam.x, cam.y);
+    ctx.rotate(cam.currentAngle);
+    ctx.fillStyle = cam.isDisabled() ? '#1e293b' : '#334155';
+    ctx.strokeStyle = this._deviceAccent(cam, inRange);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-10, -8, 20, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Lens
+    ctx.fillStyle = cam.isDisabled() ? PALETTE.DEVICE_DISABLED : PALETTE.DEVICE_ONLINE;
+    ctx.beginPath();
+    ctx.arc(8, 0, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawLaser(ctx, laser, inRange) {
+    ctx.save();
+    if (laser.isOnline() && laser.beamActive) {
+      // Outer glow
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.28)';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(laser.x, laser.y);
+      ctx.lineTo(laser.endX, laser.endY);
+      ctx.stroke();
+
+      // Core beam
+      ctx.strokeStyle = PALETTE.LASER_BEAM;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(laser.x, laser.y);
+      ctx.lineTo(laser.endX, laser.endY);
+      ctx.stroke();
+    } else if (laser.isOnline() && !laser.beamActive) {
+      // Faint guide line during pulsed off-window
+      ctx.setLineDash([4, 8]);
+      ctx.strokeStyle = 'rgba(251, 113, 133, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(laser.x, laser.y);
+      ctx.lineTo(laser.endX, laser.endY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Emitter node
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = this._deviceAccent(laser, inRange);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(laser.x, laser.y, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = laser.isDisabled()
+      ? PALETTE.DEVICE_DISABLED
+      : laser.beamActive
+        ? PALETTE.DEVICE_ONLINE
+        : PALETTE.DEVICE_WARNING;
+    ctx.beginPath();
+    ctx.arc(laser.x, laser.y, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawDoor(ctx, door, inRange) {
+    ctx.save();
+    const r = door.rect;
+    // Frame outline
+    ctx.strokeStyle = door.isDisabled() ? PALETTE.DOOR_OPEN : PALETTE.DOOR_LOCKED;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+    // Retracting barrier panels based on openProgress
+    const closedFrac = 1 - door.openProgress;
+    if (closedFrac > 0.02) {
+      const isVertical = r.h >= r.w;
+      ctx.fillStyle = door.holdingForClear
+        ? 'rgba(251, 191, 36, 0.35)'
+        : 'rgba(249, 115, 22, 0.42)';
+
+      if (isVertical) {
+        const panelH = (r.h * 0.5) * closedFrac;
+        ctx.fillRect(r.x + 2, r.y, r.w - 4, panelH);
+        ctx.fillRect(r.x + 2, r.y + r.h - panelH, r.w - 4, panelH);
+      } else {
+        const panelW = (r.w * 0.5) * closedFrac;
+        ctx.fillRect(r.x, r.y + 2, panelW, r.h - 4);
+        ctx.fillRect(r.x + r.w - panelW, r.y + 2, panelW, r.h - 4);
+      }
+    } else {
+      // Open passable glow
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.14)';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+    }
+
+    // Center mag-lock node
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = this._deviceAccent(door, inRange);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(door.x, door.y, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = door.isDisabled() ? PALETTE.DOOR_OPEN : PALETTE.DOOR_LOCKED;
+    ctx.beginPath();
+    ctx.arc(door.x, door.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawDetector(ctx, det, inRange) {
+    ctx.save();
+    if (det.isOnline()) {
+      // Detection field
+      ctx.fillStyle = `rgba(251, 191, 36, ${0.08 + det.alertLevel * 0.18})`;
+      ctx.strokeStyle = det.alertLevel > 0.1 ? PALETTE.DEVICE_ONLINE : 'rgba(251, 191, 36, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(det.x, det.y, det.range, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Expanding radar pulse inside field
+      ctx.strokeStyle = `rgba(251, 191, 36, ${0.45 * (1 - det.pulsePhase)})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(det.x, det.y, det.range * det.pulsePhase, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      // Faint outline of disabled zone
+      ctx.setLineDash([4, 6]);
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.3)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(det.x, det.y, det.range, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Core sensor node
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = this._deviceAccent(det, inRange);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(det.x, det.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = det.isDisabled() ? PALETTE.DEVICE_DISABLED : PALETTE.DEVICE_WARNING;
+    ctx.beginPath();
+    ctx.arc(det.x, det.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _deviceAccent(dev, inRange) {
+    if (dev.isDisabled()) {
+      if (dev.rebootFlicker && Math.sin(this.time * 28) > 0) {
+        return PALETTE.DEVICE_WARNING;
+      }
+      return PALETTE.DEVICE_DISABLED;
+    }
+    if (inRange) return '#38bdf8';
+    return dev.type === 'door' ? PALETTE.DOOR_LOCKED : PALETTE.DEVICE_ONLINE;
+  }
+
+  _drawDeviceStatus(ctx, dev, inRange) {
+    ctx.save();
+    // Circular disable progress arc + numeric countdown
+    if (dev.isDisabled()) {
+      const progress = dev.getDisableProgress();
+      ctx.strokeStyle = dev.rebootFlicker ? PALETTE.DEVICE_WARNING : '#34d399';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(dev.x, dev.y, 16, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * progress);
+      ctx.stroke();
+
+      ctx.fillStyle = dev.rebootFlicker ? PALETTE.DEVICE_WARNING : '#a7f3d0';
+      ctx.font = 'bold 10px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${dev.disableTimer.toFixed(1)}s`, dev.x, dev.y - 21);
+    } else if (inRange) {
+      // Subtle target ring showing this device is within Blackout range
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(dev.x, dev.y, 15 + Math.sin(this.time * 6) * 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Device ID tag
+    ctx.fillStyle = dev.isDisabled() ? '#94a3b8' : '#cbd5e1';
+    ctx.font = '9px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(dev.label, dev.x, dev.y + 23);
+    ctx.restore();
+  }
+
+  _drawBlackoutField(ctx, player, devices) {
+    ctx.save();
+    const isActive = player.abilityState === ABILITY_STATES.ACTIVE;
+    const isCooldown = player.abilityState === ABILITY_STATES.COOLDOWN;
+
+    // Tether lines from player to devices inside Blackout radius
+    for (let i = 0; i < devices.length; i++) {
+      const dev = devices[i];
+      if (!dev.isWithinRadius(player.x, player.y, player.blackoutRadius)) continue;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = dev.isDisabled()
+        ? 'rgba(52, 211, 153, 0.45)'
+        : isCooldown
+          ? 'rgba(251, 191, 36, 0.25)'
+          : 'rgba(56, 189, 248, 0.5)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y);
+      ctx.lineTo(dev.x, dev.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Outer Blackout radius boundary
+    if (isActive) {
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.08)';
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.blackoutRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.setLineDash([7, 7]);
+      ctx.strokeStyle = isCooldown
+        ? 'rgba(251, 191, 36, 0.28)'
+        : 'rgba(56, 189, 248, 0.42)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.blackoutRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  _drawPlayer(ctx, player) {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    // Outer ability readiness / cooldown halo around operative
+    const progress = player.getAbilityProgress();
+    ctx.strokeStyle =
+      player.abilityState === ABILITY_STATES.ACTIVE
+        ? '#34d399'
+        : player.abilityState === ABILITY_STATES.COOLDOWN
+          ? '#fbbf24'
+          : '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, player.radius + 5, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * progress);
+    ctx.stroke();
+
+    // Soft visibility glow so operative stands out clearly against dark rooms
+    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, player.radius + 10);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, player.radius + 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Operative body
+    ctx.rotate(player.facingAngle);
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = PALETTE.PLAYER_SUIT;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Directional tactical visor
+    ctx.fillStyle = PALETTE.PLAYER_CORE;
+    ctx.beginPath();
+    ctx.arc(5, 0, 4.5, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.fill();
+
+    // Core chest node
+    ctx.fillStyle =
+      player.abilityState === ABILITY_STATES.ACTIVE ? '#34d399' : PALETTE.PLAYER_SUIT;
+    ctx.beginPath();
+    ctx.arc(-2, 0, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _drawParticles(ctx, particles) {
+    if (!particles) return;
+    ctx.save();
+
+    for (let i = 0; i < particles.rings.length; i++) {
+      const r = particles.rings[i];
+      const alpha = Math.max(0, 1 - r.life / r.duration);
+      ctx.strokeStyle = r.color;
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.lineWidth = 3 * alpha + 1;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    for (let i = 0; i < particles.sparks.length; i++) {
+      const p = particles.sparks[i];
+      const alpha = Math.max(0, 1 - p.life / p.duration);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.font = 'bold 12px Consolas, monospace';
+    ctx.textAlign = 'center';
+    for (let i = 0; i < particles.popups.length; i++) {
+      const pop = particles.popups[i];
+      const alpha = Math.max(0, 1 - pop.life / pop.duration);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+    }
+
+    ctx.restore();
+  }
 }
