@@ -357,6 +357,10 @@ input.on('interact', () => {
 });
 
 input.on('pause', () => {
+  if (overlays.instructions.classList.contains('active')) {
+    closeInstructions();
+    return;
+  }
   togglePause();
 });
 
@@ -383,13 +387,23 @@ byId('btn-start-l1').addEventListener('click', () => startSector(0));
 byId('btn-show-instructions').addEventListener('click', () => openInstructions('menu'));
 byId('btn-close-instructions').addEventListener('click', closeInstructions);
 
-byId('btn-mute').addEventListener('click', () => {
+byId('btn-mute').addEventListener('click', (e) => {
   audio.unlock();
   audio.toggleMute();
+  e.currentTarget.blur();
 });
-byId('btn-help').addEventListener('click', () => openInstructions('playing'));
-byId('btn-restart-hud').addEventListener('click', restartCurrent);
-byId('btn-pause').addEventListener('click', togglePause);
+byId('btn-help').addEventListener('click', (e) => {
+  openInstructions('playing');
+  e.currentTarget.blur();
+});
+byId('btn-restart-hud').addEventListener('click', (e) => {
+  restartCurrent();
+  e.currentTarget.blur();
+});
+byId('btn-pause').addEventListener('click', (e) => {
+  togglePause();
+  e.currentTarget.blur();
+});
 
 byId('btn-resume').addEventListener('click', resumeGame);
 byId('btn-pause-restart').addEventListener('click', restartCurrent);

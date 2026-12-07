@@ -85,17 +85,20 @@ export class Player {
     this.x = clamp(this.x, this.radius, bounds.width - this.radius);
     this.y = clamp(this.y, this.radius, bounds.height - this.radius);
 
-    // Resolve collisions iteratively for corner stability
-    for (let pass = 0; pass < 2; pass++) {
+    // Resolve collisions iteratively for corner and shifting-wall stability
+    for (let pass = 0; pass < 4; pass++) {
+      let anyCollision = false;
       for (let i = 0; i < solidRects.length; i++) {
         const res = resolveCircleRect(this.x, this.y, this.radius, solidRects[i]);
         if (res.collided) {
           this.x = res.x;
           this.y = res.y;
+          anyCollision = true;
         }
       }
       this.x = clamp(this.x, this.radius, bounds.width - this.radius);
       this.y = clamp(this.y, this.radius, bounds.height - this.radius);
+      if (!anyCollision) break;
     }
   }
 

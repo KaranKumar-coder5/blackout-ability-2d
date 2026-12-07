@@ -108,6 +108,8 @@ export class Game {
     this.failureReason = '';
     this.hintText = '';
     this.hintKey = '';
+    this.empFlashTimer = 0;
+    this._alertBlipTimer = 0;
   }
 
   pause() {

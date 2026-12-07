@@ -88,7 +88,9 @@ export class SecurityCamera extends ElectronicDevice {
     this.phaseOffset = config.phaseOffset ?? 0;
     this.fov = config.fov ?? Math.PI / 4; // total FOV angle
     this.range = config.range ?? 195;
-    this.currentAngle = this.baseAngle;
+    this.currentAngle = normalizeAngle(
+      this.baseAngle + Math.sin(this.phaseOffset) * (this.sweepArc * 0.5)
+    );
     this.elapsed = 0;
     this.alertLevel = 0;
     this.visionPolygon = [];
@@ -271,6 +273,7 @@ export class ElectronicDoor extends ElectronicDevice {
         this.holdingForClear = true;
       }
       if (this.holdingForClear) {
+        this.openProgress = Math.min(1, this.openProgress + dt * 5.5);
         if (!circleIntersectsRect(player.x, player.y, player.radius + 2, this.rect)) {
           this.holdingForClear = false;
         }
