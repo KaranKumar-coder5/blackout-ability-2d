@@ -26,8 +26,9 @@ export class GameRenderer {
       this._drawShiftingWalls(ctx, gameState.level.shiftingWalls);
       this._drawDevices(ctx, gameState.level.devices, gameState.player);
       this._drawBlackoutField(ctx, gameState.player, gameState.level.devices);
-      this._drawPlayer(ctx, gameState.player);
+      this._drawPlayer(ctx, gameState.player, gameState.getDetectionLevel ? gameState.getDetectionLevel() : 0);
       this._drawParticles(ctx, gameState.particles);
+      this._drawScreenFeedback(ctx, gameState);
     }
 
     ctx.restore();
@@ -436,12 +437,31 @@ export class GameRenderer {
       ctx.font = 'bold 10px Consolas, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(`${dev.disableTimer.toFixed(1)}s`, dev.x, dev.y - 21);
+    } else if (dev.type === 'door' && dev.holdingForClear) {
+      ctx.fillStyle = PALETTE.DEVICE_WARNING;
+      ctx.font = 'bold 9px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('CLEAR DOOR', dev.x, dev.y - 18);
     } else if (inRange) {
       // Subtle target ring showing this device is within Blackout range
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+      const r = 15 + Math.sin(this.time * 6) * 1.5;
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(dev.x, dev.y, 15 + Math.sin(this.time * 6) * 1.5, 0, Math.PI * 2);
+      ctx.arc(dev.x, dev.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Corner target ticks
+      const tick = 4;
+      ctx.beginPath();
+      ctx.moveTo(dev.x - r - tick, dev.y);
+      ctx.lineTo(dev.x - r + 1, dev.y);
+      ctx.moveTo(dev.x + r - 1, dev.y);
+      ctx.lineTo(dev.x + r + tick, dev.y);
+      ctx.moveTo(dev.x, dev.y - r - tick);
+      ctx.lineTo(dev.x, dev.y - r + 1);
+      ctx.moveTo(dev.x, dev.y + r - 1);
+      ctx.lineTo(dev.x, dev.y + r + tick);
       ctx.stroke();
     }
 
@@ -499,7 +519,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  _drawPlayer(ctx, player) {
+  _drawPlayer(ctx, player, detectionLevel = 0) {
     ctx.save();
     ctx.translate(player.x, player.y);
 
@@ -549,6 +569,29 @@ export class GameRenderer {
     ctx.fill();
 
     ctx.restore();
+
+    // Detection warning arc & exclamation above player
+    if (detectionLevel > 0.08) {
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.strokeStyle = detectionLevel > 0.55 ? '#f43f5e' : '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(
+        0,
+        0,
+        player.radius + 9,
+        -Math.PI * 0.5,
+        -Math.PI * 0.5 + Math.PI * 2 * Math.min(1, detectionLevel)
+      );
+      ctx.stroke();
+
+      ctx.fillStyle = detectionLevel > 0.55 ? '#f43f5e' : '#fbbf24';
+      ctx.font = 'bold 13px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('!', 0, -player.radius - 13);
+      ctx.restore();
+    }
   }
 
   _drawParticles(ctx, particles) {
@@ -587,5 +630,42 @@ export class GameRenderer {
     }
 
     ctx.restore();
+  }
+
+  _drawScreenFeedback(ctx, gameState) {
+    const empFlash = gameState.empFlashTimer ?? 0;
+    if (empFlash > 0 && gameState.player) {
+      const alpha = (empFlash / 0.35) * 0.22;
+      const grad = ctx.createRadialGradient(
+        gameState.player.x,
+        gameState.player.y,
+        10,
+        gameState.player.x,
+        gameState.player.y,
+        WORLD_WIDTH * 0.75
+      );
+      grad.addColorStop(0, `rgba(52, 211, 153, ${alpha})`);
+      grad.addColorStop(0.35, `rgba(56, 189, 248, ${alpha * 0.65})`);
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    }
+
+    const detection = gameState.getDetectionLevel ? gameState.getDetectionLevel() : 0;
+    if (detection > 0.05) {
+      const edgeAlpha = Math.min(0.42, detection * 0.42);
+      const grad = ctx.createRadialGradient(
+        WORLD_WIDTH * 0.5,
+        WORLD_HEIGHT * 0.5,
+        WORLD_HEIGHT * 0.3,
+        WORLD_WIDTH * 0.5,
+        WORLD_HEIGHT * 0.5,
+        WORLD_WIDTH * 0.62
+      );
+      grad.addColorStop(0, 'rgba(244, 63, 94, 0)');
+      grad.addColorStop(1, `rgba(244, 63, 94, ${edgeAlpha})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    }
   }
 }

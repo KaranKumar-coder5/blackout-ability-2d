@@ -38,6 +38,8 @@ export class Game {
     this.hintKey = '';
     this._lastTickSecond = null;
     this._popupCooldown = 0;
+    this.empFlashTimer = 0;
+    this._alertBlipTimer = 0;
   }
 
   /* ------------------------------------------------------------------ */
@@ -68,6 +70,8 @@ export class Game {
     this.hintKey = '';
     this._lastTickSecond = null;
     this._popupCooldown = 0;
+    this.empFlashTimer = 0;
+    this._alertBlipTimer = 0;
   }
 
   restartLevel() {
@@ -140,8 +144,14 @@ export class Game {
     });
 
     const transition = player.updateAbility(dt);
-    if (transition === 'READY' && this.audio) {
-      this.audio.playBlackoutReady();
+    if (transition === 'READY') {
+      if (this.audio) this.audio.playBlackoutReady();
+      this.particles.spawnShockwave(player.x, player.y, 42, '#38bdf8');
+      this.particles.spawnPopup(player.x, player.y - 26, 'EMP READY', '#38bdf8');
+    }
+
+    if (this.empFlashTimer > 0) {
+      this.empFlashTimer = Math.max(0, this.empFlashTimer - dt);
     }
 
     const occluders = this._collectSolids();
@@ -158,6 +168,17 @@ export class Game {
     }
     if (rebooted && this.audio) {
       this.audio.playDeviceReboot();
+    }
+
+    const detection = this.getDetectionLevel();
+    if (detection > 0.22) {
+      this._alertBlipTimer -= dt;
+      if (this._alertBlipTimer <= 0) {
+        this._alertBlipTimer = Math.max(0.14, 0.34 - detection * 0.18);
+        if (this.audio) this.audio.playDetectionBlip(detection);
+      }
+    } else {
+      this._alertBlipTimer = 0;
     }
 
     this.particles.update(dt);
@@ -227,6 +248,7 @@ export class Game {
 
     this.particles.spawnShockwave(player.x, player.y, player.blackoutRadius, '#34d399');
     this.particles.spawnSparks(player.x, player.y, 12 + targetsInRange * 6, '#38bdf8');
+    this.empFlashTimer = 0.35;
 
     if (this.audio) this.audio.playBlackoutPulse(newlyDisabled);
     if (targetsInRange === 0) {

@@ -84,6 +84,14 @@ export class SoundEngine {
     this._tone(520, 780, 0.12, 'sine', 0.06, now);
   }
 
+  playDetectionBlip(level = 0.5) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const freq = 420 + Math.min(1, Math.max(0, level)) * 360;
+    this._tone(freq, freq * 1.12, 0.055, 'triangle', 0.045, now);
+  }
+
   playAlertDetected() {
     const ctx = this._ensureContext();
     if (!ctx) return;
