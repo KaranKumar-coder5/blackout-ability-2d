@@ -58,6 +58,12 @@ body {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   flex-shrink: 0;
   flex-wrap: wrap;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.hud-bar.alert {
+  border-color: rgba(244, 63, 94, 0.8);
+  box-shadow: 0 0 26px rgba(244, 63, 94, 0.32);
 }
 
 .hud-group {
