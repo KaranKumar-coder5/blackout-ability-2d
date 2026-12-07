@@ -126,9 +126,9 @@ export class SecurityCamera extends ElectronicDevice {
       );
 
       if (seesPlayer) {
-        this.alertLevel = Math.min(1, this.alertLevel + dt * 5.2);
+        this.alertLevel = Math.min(1, this.alertLevel + dt * 1.9);
       } else {
-        this.alertLevel = Math.max(0, this.alertLevel - dt * 3.0);
+        this.alertLevel = Math.max(0, this.alertLevel - dt * 1.25);
       }
     } else {
       this.alertLevel = 0;
@@ -316,9 +316,9 @@ export class DetectionSystem extends ElectronicDevice {
       const visible = inRange && hasLineOfSight(this.x, this.y, player.x, player.y, occluders);
 
       if (visible) {
-        this.alertLevel = Math.min(1, this.alertLevel + dt * 6.5);
+        this.alertLevel = Math.min(1, this.alertLevel + dt * 2.4);
       } else {
-        this.alertLevel = Math.max(0, this.alertLevel - dt * 3.5);
+        this.alertLevel = Math.max(0, this.alertLevel - dt * 1.6);
       }
     } else {
       this.alertLevel = 0;

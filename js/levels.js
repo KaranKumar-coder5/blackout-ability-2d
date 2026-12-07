@@ -24,6 +24,7 @@ export const LEVEL_CONFIGS = [
     objective: 'Learn Blackout range & timing, disable devices, and reach the exit',
     timeLimit: null, // Untimed training room
     parTime: 35,
+    parBlackouts: 3,
     playerSpawn: { x: 90, y: 515 },
     exitZone: { x: 920, y: 55, w: 75, h: 75 },
     abilityTuning: {
@@ -135,6 +136,7 @@ export const LEVEL_CONFIGS = [
     objective: 'Sync Blackout pulses with shifting walls & reach the vault exit before time expires',
     timeLimit: 85,
     parTime: 55,
+    parBlackouts: 5,
     playerSpawn: { x: 75, y: 95 },
     exitZone: { x: 930, y: 530, w: 75, h: 75 },
     abilityTuning: {
