@@ -3,7 +3,14 @@
  */
 
 import { DEVICE_STATES } from '../constants.js';
-import { castRay, distance, isCircleInVisionCone, normalizeAngle } from '../math.js';
+import {
+  castRay,
+  circleIntersectsRect,
+  distance,
+  distancePointToSegment,
+  isCircleInVisionCone,
+  normalizeAngle,
+} from '../math.js';
 
 export class ElectronicDevice {
   constructor({ id, type, x, y, label }) {
@@ -143,5 +150,139 @@ export class SecurityCamera extends ElectronicDevice {
       points.push({ x: hit.x, y: hit.y });
     }
     this.visionPolygon = points;
+  }
+}
+
+export class LaserSensor extends ElectronicDevice {
+  constructor(config) {
+    super({ ...config, type: 'laser' });
+    this.angle = config.angle ?? 0;
+    this.maxLength = config.maxLength ?? 260;
+    this.pulsePeriod = config.pulsePeriod ?? 0; // 0 = always active while online
+    this.pulseOnRatio = config.pulseOnRatio ?? 0.65;
+    this.phaseOffset = config.phaseOffset ?? 0;
+    this.elapsed = 0;
+    this.beamActive = true;
+    this.endX = this.x + Math.cos(this.angle) * this.maxLength;
+    this.endY = this.y + Math.sin(this.angle) * this.maxLength;
+  }
+
+  reset() {
+    super.reset();
+    this.elapsed = 0;
+    this.beamActive = true;
+    this.endX = this.x + Math.cos(this.angle) * this.maxLength;
+    this.endY = this.y + Math.sin(this.angle) * this.maxLength;
+  }
+
+  update(dt, player, occluders) {
+    const reactivated = this.updateBase(dt);
+
+    if (this.isOnline()) {
+      this.elapsed += dt;
+      if (this.pulsePeriod > 0) {
+        const cycle = ((this.elapsed + this.phaseOffset) % this.pulsePeriod) / this.pulsePeriod;
+        this.beamActive = cycle < this.pulseOnRatio;
+      } else {
+        this.beamActive = true;
+      }
+
+      const hit = castRay(this.x, this.y, this.angle, this.maxLength, occluders);
+      this.endX = hit.x;
+      this.endY = hit.y;
+
+      if (this.beamActive) {
+        const distToBeam = distancePointToSegment(
+          player.x,
+          player.y,
+          this.x,
+          this.y,
+          this.endX,
+          this.endY
+        );
+        if (distToBeam <= player.radius * 0.85) {
+          return {
+            reactivated,
+            detected: true,
+            reason: 'Tripped Laser Sensor',
+          };
+        }
+      }
+    } else {
+      this.beamActive = false;
+    }
+
+    return {
+      reactivated,
+      detected: false,
+      reason: '',
+    };
+  }
+}
+
+export class ElectronicDoor extends ElectronicDevice {
+  /**
+   * Fail-secure Mag-Lock Door:
+   * - ONLINE: locked barrier (solid collision + blocks vision)
+   * - DISABLED: power cut by Blackout, barrier drops open so the player can pass
+   *   Wait-safe: if player is still inside the doorway when power returns, wait until clear.
+   */
+  constructor(config) {
+    // Center point (x, y) represents the blackout target position
+    const rect = config.rect;
+    super({
+      ...config,
+      x: config.x ?? rect.x + rect.w * 0.5,
+      y: config.y ?? rect.y + rect.h * 0.5,
+      type: 'door',
+    });
+    this.rect = { ...rect };
+    this.openProgress = 0; // 0 = locked, 1 = open
+    this.holdingForClear = false;
+  }
+
+  reset() {
+    super.reset();
+    this.openProgress = 0;
+    this.holdingForClear = false;
+  }
+
+  isSolid() {
+    return this.isOnline() && !this.holdingForClear;
+  }
+
+  isWithinRadius(px, py, radius) {
+    // Allow hitting either the control node center or the closest point on the door frame
+    const closestX = Math.max(this.rect.x, Math.min(px, this.rect.x + this.rect.w));
+    const closestY = Math.max(this.rect.y, Math.min(py, this.rect.y + this.rect.h));
+    return distance(px, py, closestX, closestY) <= radius;
+  }
+
+  update(dt, player) {
+    const reactivated = this.updateBase(dt);
+
+    if (this.isDisabled()) {
+      this.holdingForClear = false;
+      this.openProgress = Math.min(1, this.openProgress + dt * 5.5);
+    } else {
+      // Prevent unfair instant crushing if player is actively inside the doorway on reboot
+      if (reactivated && circleIntersectsRect(player.x, player.y, player.radius + 1, this.rect)) {
+        this.holdingForClear = true;
+      }
+      if (this.holdingForClear) {
+        if (!circleIntersectsRect(player.x, player.y, player.radius + 2, this.rect)) {
+          this.holdingForClear = false;
+        }
+      }
+      if (!this.holdingForClear) {
+        this.openProgress = Math.max(0, this.openProgress - dt * 4.5);
+      }
+    }
+
+    return {
+      reactivated,
+      detected: false,
+      reason: '',
+    };
   }
 }
